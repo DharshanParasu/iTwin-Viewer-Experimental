@@ -1,5 +1,5 @@
 #AtkinsRéalis Brand & UI/UX Skill
-### For use in Antigravity — ACC Analytical Hub
+### For use in Antigravity — Design Insights Hub
 
 > **Trigger phrases:** "apply the branding", "update the theme", "make it AtkinsRéalis", "rebrand this page", "update the UI", "apply brand guidelines", "fix the colours", "use company branding", "redesign this component"
 
@@ -15,7 +15,7 @@ When invoked, this skill instructs Claude to:
 4. Preserve all functionality — only visual/theme changes are made
 5. Validate the result against the quality checklist at the bottom of this file
 
-The primary application is the **ACC Analytical Hub** — a React 19 + Vite + Tailwind CSS + Chart.js BIM analytics dashboard connected to Autodesk Platform Services (APS).
+The primary application is the **Design Insights Hub** — a React 19 + Vite + Tailwind CSS + Chart.js BIM analytics dashboard connected to Autodesk Platform Services (APS).
 
 ---
 
@@ -657,7 +657,7 @@ export default {
 
 ## 8. CHART.JS BRAND THEME
 
-For all Chart.js charts in the ACC Analytical Hub, apply this theme config:
+For all Chart.js charts in the Design Insights Hub, apply this theme config:
 
 ```javascript
 // src/utils/chartTheme.js
@@ -847,7 +847,7 @@ Before marking any screen as complete, Claude must verify:
 
 ## 12. KNOWN ISSUES IN CURRENT CODEBASE
 
-These specific issues exist in the ACC Analytical Hub repo and must be fixed during any rebrand pass:
+These specific issues exist in the Design Insights Hub repo and must be fixed during any rebrand pass:
 
 | File | Issue | Fix |
 |------|-------|-----|
