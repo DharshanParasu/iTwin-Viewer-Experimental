@@ -1,6 +1,6 @@
 is_global = true
 build_property.RootNamespace = RevitBridge
-build_property.ProjectDir = C:\Users\paras\Projects\Antigravity\ACC-Analytical-hub\RevitBridge\
+build_property.ProjectDir = C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 
 build_property.CsWinRTUseWindowsUIXamlProjections = false

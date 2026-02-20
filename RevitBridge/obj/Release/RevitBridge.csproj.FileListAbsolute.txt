@@ -9,3 +9,14 @@ C:\Users\paras\Projects\Antigravity\ACC-Analytical-hub\RevitBridge\obj\Release\R
 C:\Users\paras\Projects\Antigravity\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBri.9B3AB98A.Up2Date
 C:\Users\paras\Projects\Antigravity\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.dll
 C:\Users\paras\Projects\Antigravity\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.pdb
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\bin\Release\RevitBridge.dll
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\bin\Release\RevitBridge.pdb
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\bin\Release\Fleck.dll
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\bin\Release\Newtonsoft.Json.dll
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.csproj.AssemblyReference.cache
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.csproj.CoreCompileInputs.cache
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.sourcelink.json
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBri.9B3AB98A.Up2Date
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.dll
+C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\RevitBridge\obj\Release\RevitBridge.pdb
