@@ -1,0 +1,1587 @@
+﻿diff --git a/src/components/dashboard/DashboardBuilder.jsx b/src/components/dashboard/DashboardBuilder.jsx
+index 47b3c7b..692b766 100644
+--- a/src/components/dashboard/DashboardBuilder.jsx
++++ b/src/components/dashboard/DashboardBuilder.jsx
+@@ -7,6 +7,7 @@ import Draggable from 'react-draggable';
+ import 'react-grid-layout/css/styles.css';
+ import { storageService } from '../../services/storageService';
+ import PieChart from '../charts/PieChart';
++import DonutChart from '../charts/DonutChart';
+ import BarChart from '../charts/BarChart';
+ import LineChart from '../charts/LineChart';
+ import KPICard from '../charts/KPICard';
+@@ -22,29 +23,30 @@ import analyticsService from '../../services/analyticsService';
+ import exportUtils from '../../utils/exportUtils';
+ import * as XLSX from 'xlsx';
+ import apsService from '../../services/apsService';
+-import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save } from 'lucide-react';
++import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save, Disc } from 'lucide-react';
+ import DataSourcesPanel from './DataSourcesPanel';
+ import { useTheme } from '../../context/ThemeContext';
+ import { useBuilder } from '../../context/BuilderContext';
+ 
+ const componentTypes = [
+-    { type: 'viewer', icon: Box, label: '3D Viewer', component: APSViewer, defaultSize: { w: 6, h: 4 } },
+-    { type: 'filter', icon: Search, label: 'Property Filter', component: PropertyFilter, defaultSize: { w: 3, h: 4 } },
+-    { type: 'pie', icon: PieChartIcon, label: 'Pie Chart', component: PieChart, defaultSize: { w: 3, h: 3 } },
+-    { type: 'bar', icon: BarChart3, label: 'Bar Chart', component: BarChart, defaultSize: { w: 4, h: 3 } },
+-    { type: 'line', icon: TrendingUp, label: 'Line Chart', component: LineChart, defaultSize: { w: 6, h: 3 } },
+-    { type: 'kpi', icon: Target, label: 'KPI Card', component: KPICard, defaultSize: { w: 2, h: 2 } },
+-    { type: 'table', icon: List, label: 'Data Table', component: DataTable, defaultSize: { w: 6, h: 3 } },
++    { type: 'viewer', icon: Box, label: '3D Viewer', component: APSViewer, defaultSize: { w: 14, h: 8, minW: 4, minH: 4 } },
++    { type: 'filter', icon: Search, label: 'Property Filter', component: PropertyFilter, defaultSize: { w: 5, h: 6, minW: 2, minH: 3 } },
++    { type: 'pie', icon: PieChartIcon, label: 'Pie Chart', component: PieChart, defaultSize: { w: 6, h: 6, minW: 3, minH: 4 } },
++    { type: 'donut', icon: Disc, label: 'Donut Chart', component: DonutChart, defaultSize: { w: 6, h: 6, minW: 3, minH: 4 } },
++    { type: 'bar', icon: BarChart3, label: 'Bar Chart', component: BarChart, defaultSize: { w: 8, h: 5, minW: 3, minH: 3 } },
++    { type: 'line', icon: TrendingUp, label: 'Line Chart', component: LineChart, defaultSize: { w: 10, h: 5, minW: 4, minH: 3 } },
++    { type: 'kpi', icon: Target, label: 'KPI Card', component: KPICard, defaultSize: { w: 4, h: 3, minW: 2, minH: 2 } },
++    { type: 'table', icon: List, label: 'Data Table', component: DataTable, defaultSize: { w: 10, h: 5, minW: 4, minH: 3 } },
+     {
+-        type: 'schedule', icon: Calendar, label: 'Schedule Visual', component: ScheduleVisual, defaultSize: { w: 12, h: 6 }, defaultConfig: {
++        type: 'schedule', icon: Calendar, label: 'Schedule Visual', component: ScheduleVisual, defaultSize: { w: 18, h: 8, minW: 8, minH: 5 }, defaultConfig: {
+             activityNameAttribute: 'Activity Name',
+             startDateAttribute: 'Start Date',
+             endDateAttribute: 'End Date',
+             playbackSpeed: 1
+         }
+     },
+-    { type: 'checker', icon: ShieldCheck, label: 'Model Health', component: ModelChecker, defaultSize: { w: 4, h: 6 } },
+-    // { type: 'clashes', icon: ShieldAlert, label: 'Clash Inspector', component: ClashInspector, defaultSize: { w: 6, h: 6 } },
++    { type: 'checker', icon: ShieldCheck, label: 'Model Health', component: ModelChecker, defaultSize: { w: 7, h: 10, minW: 4, minH: 6 } },
++    // { type: 'clashes', icon: ShieldAlert, label: 'Clash Inspector', component: ClashInspector, defaultSize: { w: 12, h: 10, minW: 6, minH: 6 } },
+ ];
+ 
+ class ErrorBoundary extends Component {
+@@ -167,7 +169,22 @@ const DashboardBuilder = () => {
+                     setDashboardName(dashboard.name);
+                     setDashboardDescription(dashboard.description || '');
+                     // Load pages (auto-migrated by storageService)
+-                    const loadedPages = dashboard.pages || [];
++                    let loadedPages = dashboard.pages || [];
++
++                    // Migrate old 12-col layouts to 24-col if needed
++                    if (!dashboard.layoutVersion || dashboard.layoutVersion < 2) {
++                        console.log('[DashboardBuilder] Migrating layout from 12-col to 24-col...');
++                        loadedPages = loadedPages.map(page => ({
++                            ...page,
++                            layout: (page.layout || []).map(item => ({
++                                ...item,
++                                x: (item.x || 0) * 2,
++                                w: (item.w || 1) * 2,
++                                h: (item.h || 1) * 2,
++                            }))
++                        }));
++                    }
++
+                     setPages(loadedPages);
+                     setActivePageId(dashboard.activePageId || loadedPages[0]?.id);
+                     // Sanitize projectData to ensure all required fields exist
+@@ -199,7 +216,7 @@ const DashboardBuilder = () => {
+                 id: `page-${crypto.randomUUID()}`,
+                 name: 'Page 1',
+                 components: [defaultViewer],
+-                layout: [{ i: defaultViewer.id, x: 0, y: 0, w: 6, h: 4 }]
++                layout: [{ i: defaultViewer.id, x: 0, y: 0, w: 14, h: 8, minW: 4, minH: 4 }]
+             };
+             setPages([defaultPage]);
+             setActivePageId(defaultPage.id);
+@@ -270,7 +287,7 @@ const DashboardBuilder = () => {
+ 
+         const newLayoutItem = {
+             i: newComponent.id,
+-            x: (layout.length * 2) % 12,
++            x: (layout.length * 4) % 24,
+             y: Infinity, // puts it at the bottom
+             ...componentType.defaultSize
+         };
+@@ -325,6 +342,7 @@ const DashboardBuilder = () => {
+             pages,
+             activePageId,
+             projectData,
++            layoutVersion: 2,
+             thumbnail: projectData.model ? '≡ƒÅù∩╕Å' : (components.find(c => c.type === 'viewer') ? '≡ƒÅù∩╕Å' : '≡ƒôè')
+         };
+ 
+@@ -1147,12 +1165,16 @@ const DashboardBuilder = () => {
+                                         <GridLayout
+                                             className="layout"
+                                             layout={layout}
+-                                            cols={12}
+-                                            rowHeight={80}
++                                            cols={24}
++                                            rowHeight={40}
+                                             width={canvasWidth}
+                                             onLayoutChange={(newLayout) => setLayout(newLayout)}
+                                             draggableHandle=".drag-handle"
+-                                            margin={[2, 2]}
++                                            margin={[8, 8]}
++                                            containerPadding={[12, 12]}
++                                            useCSSTransforms={true}
++                                            transformScale={1}
++                                            resizeHandles={['se', 'sw', 'e', 'w', 's']}
+                                         >
+                                             {components.map((comp) => (
+                                                 <div
+@@ -1209,722 +1231,753 @@ const DashboardBuilder = () => {
+                                 </div>
+ 
+                                 {/* Bottom Page Tabs (Excel-style) */}
+-                                <div style={{
+-                                    display: 'flex',
+-                                    alignItems: 'center',
+-                                    gap: '2px',
+-                                    padding: '0 40px',
+-                                    height: '36px',
+-                                    background: 'var(--color-bg-base)',
+-                                    borderTop: '1px solid var(--color-border)',
+-                                    flexShrink: 0,
+-                                    overflow: 'hidden'
+-                                }}>
+-                                    {(pages || []).map((page) => (
+-                                        <div
+-                                            key={page.id}
+-                                            onClick={() => setActivePageId(page.id)}
+-                                            onDoubleClick={() => {
+-                                                setRenamingPageId(page.id);
+-                                                setRenamingPageName(page.name);
+-                                            }}
+-                                            style={{
+-                                                display: 'flex',
+-                                                alignItems: 'center',
+-                                                gap: '6px',
+-                                                padding: '0 12px',
+-                                                height: '100%',
+-                                                cursor: 'pointer',
+-                                                fontSize: '12px',
+-                                                fontWeight: activePageId === page.id ? '600' : '400',
+-                                                color: activePageId === page.id ? 'var(--color-text-base)' : 'var(--color-text-muted)',
+-                                                borderBottom: activePageId === page.id ? '2px solid var(--color-primary)' : '2px solid transparent',
+-                                                background: activePageId === page.id ? 'var(--color-bg-elevated)' : 'transparent',
+-                                                transition: 'all 0.15s ease',
+-                                                whiteSpace: 'nowrap',
+-                                                userSelect: 'none'
+-                                            }}
+-                                        >
+-                                            {renamingPageId === page.id ? (
+-                                                <input
+-                                                    autoFocus
+-                                                    value={renamingPageName}
+-                                                    onChange={(e) => setRenamingPageName(e.target.value)}
+-                                                    onBlur={() => renamePage(page.id, renamingPageName)}
+-                                                    onKeyDown={(e) => {
+-                                                        if (e.key === 'Enter') renamePage(page.id, renamingPageName);
+-                                                        if (e.key === 'Escape') setRenamingPageId(null);
+-                                                    }}
+-                                                    onClick={(e) => e.stopPropagation()}
+-                                                    style={{
+-                                                        background: 'var(--color-bg-base)',
+-                                                        border: '1px solid var(--color-primary)',
+-                                                        borderRadius: '3px',
+-                                                        color: 'var(--color-text-base)',
+-                                                        fontSize: '12px',
+-                                                        padding: '2px 6px',
+-                                                        width: '100px',
+-                                                        outline: 'none'
+-                                                    }}
+-                                                />
+-                                            ) : (
+-                                                <span>{page.name}</span>
+-                                            )}
+-                                            {(pages || []).length > 1 && activePageId === page.id && renamingPageId !== page.id && (
+-                                                <button
+-                                                    onClick={(e) => {
+-                                                        e.stopPropagation();
+-                                                        deletePage(page.id);
+-                                                    }}
+-                                                    style={{
+-                                                        background: 'none',
+-                                                        border: 'none',
+-                                                        cursor: 'pointer',
+-                                                        color: 'var(--color-text-muted)',
+-                                                        padding: '2px',
+-                                                        display: 'flex',
+-                                                        alignItems: 'center',
+-                                                        borderRadius: '3px'
+-                                                    }}
+-                                                    className="hover:text-red-400 hover:bg-red-500/10"
+-                                                    title="Delete page"
++                                 style={{
++                                    lay: 'flex',
++                                    nItems: 'center',
++                                     '2px',
++                                    ing: '0 40px',
++                                    ht: '36px',
++                                    ground: 'var(--color-bg-base)',
++                                    erTop: '1px solid var(--color-border)',
++                                    Shrink: 0,
++                                    flow: 'hidden'
++                                
++                                    ges || []).map((page) => (
++                                        
++                                            {page.id}
++                                            ick={() => setActivePageId(page.id)}
++                                            ubleClick={() => {
++                                                enamingPageId(page.id);
++                                                enamingPageName(page.name);
++                                            
++                                            e={{
++                                                lay: 'flex',
++                                                nItems: 'center',
++                                                 '6px',
++                                                ing: '0 12px',
++                                                ht: '100%',
++                                                or: 'pointer',
++                                                Size: '12px',
++                                                Weight: activePageId === page.id ? '600' : '400',
++                                                r: activePageId === page.id ? 'var(--color-text-base)' : 'var(--color-text-muted)',
++                                                erBottom: activePageId === page.id ? '2px solid var(--color-primary)' : '2px solid transparent',
++                                                ground: activePageId === page.id ? 'var(--color-bg-elevated)' : 'transparent',
++                                                sition: 'all 0.15s ease',
++                                                eSpace: 'nowrap',
++                                                Select: 'none'
++                                            
++                                        
++                                            amingPageId === page.id ? (
++                                                ut
++                                                    Focus
++                                                    e={renamingPageName}
++                                                    ange={(e) => setRenamingPageName(e.target.value)}
++                                                    ur={() => renamePage(page.id, renamingPageName)}
++                                                    yDown={(e) => {
++                                                        e.key === 'Enter') renamePage(page.id, renamingPageName);
++                                                        e.key === 'Escape') setRenamingPageId(null);
++                                                    
++                                                    ick={(e) => e.stopPropagation()}
++                                                    e={{
++                                                        ground: 'var(--color-bg-base)',
++                                                        er: '1px solid var(--color-primary)',
++                                                        erRadius: '3px',
++                                                        r: 'var(--color-text-base)',
++                                                        Size: '12px',
++                                                        ing: '2px 6px',
++                                                        h: '100px',
++                                                        ine: 'none'
++                                                    
++                                                
++                                            (
++                                                n>{page.name}</span>
++                                            
++                                            ges || []).length > 1 && activePageId === page.id && renamingPageId !== page.id && (
++                                                ton
++                                                    ick={(e) => {
++                                                        opPropagation();
++                                                        tePage(page.id);
++                                                    
++                                                    e={{
++                                                        ground: 'none',
++                                                        er: 'none',
++                                                        or: 'pointer',
++                                                        r: 'var(--color-text-muted)',
++                                                        ing: '2px',
++                                                        lay: 'flex',
++                                                        nItems: 'center',
++                                                        erRadius: '3px'
++                                                    
++                                                    sName="hover:text-red-400 hover:bg-red-500/10"
++                                                    e="Delete page"
++                                                
++                                                    ize={12} />
++                                                tton>
++                                            
++                                        v>
++                                    
++                                    ton
++                                        ick={addPage}
++                                        e={{
++                                            lay: 'flex',
++                                            nItems: 'center',
++                                            ifyContent: 'center',
++                                            h: '28px',
++                                            ht: '28px',
++                                            erRadius: 'var(--radius-sm)',
++                                            ground: 'none',
++                                            er: '1px dashed var(--color-border)',
++                                            or: 'pointer',
++                                            r: 'var(--color-text-muted)',
++                                            sition: 'all 0.15s ease',
++                                            Shrink: 0
++                                        
++                                        sName="hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-elevated)]"
++                                        e="Add new page"
++                                    
++                                        s size={14} />
++                                    tton>
++                                v>
++                            v>
++
++                            Right Sidebar (Settings) */}
++                            
++                                e={{
++                                    h: (settingsCollapsed || !selectedComponentId) ? '0px' : `${settingsWidth}px`,
++                                    sition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
++                                    erLeft: (settingsCollapsed || !selectedComponentId) ? 'none' : '1px solid var(--color-border)',
++                                    ground: 'var(--color-bg-base)',
++                                    lay: 'flex',
++                                    tion: 'absolute',
++                                    t: 0,
++                                     0,
++                                    om: 0,
++                                    ex: 110,
++                                    hadow: settingsCollapsed ? 'none' : '-4px 0 16px rgba(0,0,0,0.2)',
++                                    flow: 'visible'
++                                
++                            
++                                Resize Handle (Right) */}
++                                ectedComponentId && !settingsCollapsed && (
++                                    
++                                        useDown={(e) => {
++                                            eventDefault();
++                                            zingRef.current = 'settings';
++                                            ment.body.style.cursor = 'ew-resize';
++                                        
++                                        e={{
++                                            tion: 'absolute',
++                                            : '0',
++                                             0,
++                                            om: 0,
++                                            h: '4px',
++                                            or: 'ew-resize',
++                                            ex: 102,
++                                            sition: 'background 0.2s',
++                                            ground: 'transparent'
++                                        
++                                        sName="hover:bg-[var(--color-primary)] opacity-30"
++                                    
++                                
++                                 style={{ flex: 1, overflow: 'hidden', opacity: (settingsCollapsed || !selectedComponentId) ? 0 : 1, transition: 'opacity 0.2s', height: '100%', display: 'flex', flexDirection: 'column' }}>
++                                    ectedComponentId && (
++                                         className="flex flex-col gap-4 p-4 h-full">
++                                             className="flex justify-between items-center">
++                                                className="text-xs font-bold text-[var(--color-text-base)] uppercase tracking-widest">Settings</h3>
++                                                ton onClick={() => setSelectedComponentId(null)} className="p-1 hover:bg-[var(--color-hover)] rounded transition-colors text-[var(--color-text-muted)] hover:text-[var(--color-text-base)]">
++                                                    lassName="w-4 h-4" />
++                                                tton>
++                                            v>
++
++                                             className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pr-1 flex flex-col gap-4">
+                                                 >
+-                                                    <X size={12} />
+-                                                </button>
+-                                            )}
+-                                        </div>
+-                                    ))}
+-                                    <button
+-                                        onClick={addPage}
+-                                        style={{
+-                                            display: 'flex',
+-                                            alignItems: 'center',
+-                                            justifyContent: 'center',
+-                                            width: '28px',
+-                                            height: '28px',
+-                                            borderRadius: 'var(--radius-sm)',
+-                                            background: 'none',
+-                                            border: '1px dashed var(--color-border)',
+-                                            cursor: 'pointer',
+-                                            color: 'var(--color-text-muted)',
+-                                            transition: 'all 0.15s ease',
+-                                            flexShrink: 0
+-                                        }}
+-                                        className="hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-elevated)]"
+-                                        title="Add new page"
+-                                    >
+-                                        <Plus size={14} />
+-                                    </button>
+-                                </div>
+-                            </div>
+-
+-                            {/* Right Sidebar (Settings) */}
+-                            <div
+-                                style={{
+-                                    width: (settingsCollapsed || !selectedComponentId) ? '0px' : `${settingsWidth}px`,
+-                                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+-                                    borderLeft: (settingsCollapsed || !selectedComponentId) ? 'none' : '1px solid var(--color-border)',
+-                                    background: 'var(--color-bg-base)',
+-                                    display: 'flex',
+-                                    position: 'absolute',
+-                                    right: 0,
+-                                    top: 0,
+-                                    bottom: 0,
+-                                    zIndex: 110,
+-                                    boxShadow: settingsCollapsed ? 'none' : '-4px 0 16px rgba(0,0,0,0.2)',
+-                                    overflow: 'visible'
+-                                }}
+-                            >
+-                                {/* Resize Handle (Right) */}
+-                                {selectedComponentId && !settingsCollapsed && (
+-                                    <div
+-                                        onMouseDown={(e) => {
+-                                            e.preventDefault();
+-                                            resizingRef.current = 'settings';
+-                                            document.body.style.cursor = 'ew-resize';
+-                                        }}
+-                                        style={{
+-                                            position: 'absolute',
+-                                            left: '0',
+-                                            top: 0,
+-                                            bottom: 0,
+-                                            width: '4px',
+-                                            cursor: 'ew-resize',
+-                                            zIndex: 102,
+-                                            transition: 'background 0.2s',
+-                                            background: 'transparent'
+-                                        }}
+-                                        className="hover:bg-[var(--color-primary)] opacity-30"
+-                                    />
+-                                )}
+-                                <div style={{ flex: 1, overflow: 'hidden', opacity: (settingsCollapsed || !selectedComponentId) ? 0 : 1, transition: 'opacity 0.2s', height: '100%', display: 'flex', flexDirection: 'column' }}>
+-                                    {selectedComponentId && (
+-                                        <div className="flex flex-col gap-4 p-4 h-full">
+-                                            <div className="flex justify-between items-center">
+-                                                <h3 className="text-xs font-bold text-[var(--color-text-base)] uppercase tracking-widest">Settings</h3>
+-                                                <button onClick={() => setSelectedComponentId(null)} className="p-1 hover:bg-[var(--color-hover)] rounded transition-colors text-[var(--color-text-muted)] hover:text-[var(--color-text-base)]">
+-                                                    <X className="w-4 h-4" />
+-                                                </button>
+-                                            </div>
+-
+-                                            <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pr-1 flex flex-col gap-4">
+-                                                <div>
+-                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Widget Title</label>
+-                                                    <input
+-                                                        type="text"
+-                                                        value={components.find(c => c.id === selectedComponentId)?.config.title || ''}
+-                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { title: e.target.value })}
+-                                                        className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
+-                                                    />
+-                                                </div>
+-
+-                                                {/* Other simplified settings components here... using current logic */}
+-                                                {['pie', 'bar', 'line', 'kpi', 'table', 'schedule', 'iframe', 'image', 'text'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
+-                                                    <div className="flex flex-col gap-4">
+-                                                        {/* Attribute Picker, Filters, etc. - reused */}
+-                                                        {/* Standard Attribute Picker for Single-Value Charts */}
+-                                                        {['pie', 'bar', 'line', 'kpi'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
+-                                                            <div>
+-                                                                <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Data Attribute</label>
+-                                                                <select
+-                                                                    value={components.find(c => c.id === selectedComponentId)?.config.attribute || ''}
+-                                                                    onChange={(e) => updateComponentConfig(selectedComponentId, { attribute: e.target.value })}
+-                                                                    className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
++                                                    el className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Widget Title</label>
++                                                    ut
++                                                        ="text"
++                                                        e={components.find(c => c.id === selectedComponentId)?.config.title || ''}
++                                                        ange={(e) => updateComponentConfig(selectedComponentId, { title: e.target.value })}
++                                                        sName="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
++                                                    
++                                                v>
++
++                                                Other simplified settings components here... using current logic */}
++                                                ie', 'donut', 'bar', 'line', 'kpi', 'table', 'schedule', 'iframe', 'image', 'text'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
++                                                     className="flex flex-col gap-4">
++                                                        Attribute Picker, Filters, etc. - reused */}
++                                                        Standard Attribute Picker for Single-Value Charts */}
++                                                        ie', 'donut', 'bar', 'line', 'kpi'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
++                                                            >
++                                                                el className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Data Attribute</label>
++                                                                ect
++                                                                    e={components.find(c => c.id === selectedComponentId)?.config.attribute || ''}
++                                                                    ange={(e) => updateComponentConfig(selectedComponentId, { attribute: e.target.value })}
++                                                                    sName="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
++                                                                
++                                                                    ion value="">Select property...</option>
++                                                                    ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                                                                lect>
++                                                            v>
++                                                        
++
++                                                        Donut-specific Settings */}
++                                                        ponents.find(c => c.id === selectedComponentId)?.type === 'donut' && (
++                                                             className="flex flex-col gap-3">
+                                                                 >
+-                                                                    <option value="">Select property...</option>
+-                                                                    {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                </select>
+-                                                            </div>
+-                                                        )}
+-
+-
+-                                                        {/* Table Settings: Multi-Column Picker */}
+-                                                        {components.find(c => c.id === selectedComponentId)?.type === 'table' && (
+-                                                            <div className="flex flex-col gap-1.5">
+-                                                                <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest block">Columns</label>
+-                                                                <div className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md max-h-40 overflow-y-auto p-1.5 custom-scrollbar">
+-                                                                    {availableProperties.map(p => {
+-                                                                        const currentAttrs = components.find(c => c.id === selectedComponentId)?.config.attributes || [];
+-                                                                        const isChecked = currentAttrs.includes(p);
+-                                                                        return (
+-                                                                            <label key={p} className="flex items-center gap-2 p-1.5 hover:bg-[var(--color-hover)] rounded cursor-pointer text-[11px] text-[var(--color-text-base)]">
+-                                                                                <div className="relative flex items-center justify-center">
+-                                                                                    <input
+-                                                                                        type="checkbox"
+-                                                                                        checked={isChecked}
+-                                                                                        onChange={(e) => {
+-                                                                                            const newAttrs = e.target.checked
+-                                                                                                ? [...currentAttrs, p]
+-                                                                                                : currentAttrs.filter(a => a !== p);
+-                                                                                            updateComponentConfig(selectedComponentId, { attributes: newAttrs });
+-                                                                                        }}
+-                                                                                        className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+-                                                                                    />
+-                                                                                    <svg className="absolute w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+-                                                                                        <polyline points="20 6 9 17 4 12" />
+-                                                                                    </svg>
+-                                                                                </div>
+-                                                                                <span className="truncate">{p}</span>
+-                                                                            </label>
+-                                                                        );
+-                                                                    })}
+-                                                                </div>
+-                                                                <p className="text-[9px] text-[var(--color-text-muted)] italic">Select columns to display.</p>
+-                                                            </div>
+-                                                        )}
+-
+-                                                        {/* Schedule Settings: Start/End Dates */}
+-                                                        {components.find(c => c.id === selectedComponentId)?.type === 'schedule' && (
+-                                                            <div className="flex flex-col gap-3">
+-                                                                <div>
+-                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Activity Name</label>
+-                                                                    <select
+-                                                                        value={components.find(c => c.id === selectedComponentId)?.config.activityNameAttribute || ''}
+-                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { activityNameAttribute: e.target.value })}
+-                                                                        className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
+-                                                                    >
+-                                                                        <option value="">(Optional) Select ID/Name...</option>
+-                                                                        {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                    </select>
+-                                                                </div>
+-                                                                <div>
+-                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Start Date</label>
+-                                                                    <select
+-                                                                        value={components.find(c => c.id === selectedComponentId)?.config.startDateAttribute || ''}
+-                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { startDateAttribute: e.target.value })}
+-                                                                        className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
+-                                                                    >
+-                                                                        <option value="">Select start date...</option>
+-                                                                        {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                    </select>
+-                                                                </div>
+-                                                                <div>
+-                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">End Date</label>
+-                                                                    <select
+-                                                                        value={components.find(c => c.id === selectedComponentId)?.config.endDateAttribute || ''}
+-                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { endDateAttribute: e.target.value })}
+-                                                                        className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
+-                                                                    >
+-                                                                        <option value="">Select end date...</option>
+-                                                                        {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                    </select>
+-                                                                </div>
+-                                                                <div>
+-                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Progress %</label>
+-                                                                    <select
+-                                                                        value={components.find(c => c.id === selectedComponentId)?.config.progressAttribute || ''}
+-                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { progressAttribute: e.target.value })}
+-                                                                        className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
+-                                                                    >
+-                                                                        <option value="">(Optional) Select progress...</option>
+-                                                                        {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                    </select>
+-                                                                </div>
+-                                                            </div>
+-                                                        )}
+-
+-                                                        {/* Iframe Settings */}
+-                                                        {components.find(c => c.id === selectedComponentId)?.type === 'iframe' && (
+-                                                            <div>
+-                                                                <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Source URL</label>
+-                                                                <input
+-                                                                    type="text"
+-                                                                    value={components.find(c => c.id === selectedComponentId)?.config.url || ''}
+-                                                                    onChange={(e) => updateComponentConfig(selectedComponentId, { url: e.target.value })}
+-                                                                    className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
+-                                                                    placeholder="https://..."
+-                                                                />
+-                                                            </div>
+-                                                        )}
+-                                                        {/* Image Settings */}
+-                                                        {components.find(c => c.id === selectedComponentId)?.type === 'image' && (
+-                                                            <div>
+-                                                                <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Image URL</label>
+-                                                                <input
+-                                                                    type="text"
+-                                                                    value={components.find(c => c.id === selectedComponentId)?.config.url || ''}
+-                                                                    onChange={(e) => updateComponentConfig(selectedComponentId, { url: e.target.value })}
+-                                                                    className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
+-                                                                    placeholder="https://..."
+-                                                                />
+-                                                            </div>
+-                                                        )}
+-                                                        {/* Text Settings */}
+-                                                        {components.find(c => c.id === selectedComponentId)?.type === 'text' && (
+-                                                            <div>
+-                                                                <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Content</label>
+-                                                                <textarea
+-                                                                    value={components.find(c => c.id === selectedComponentId)?.config.text || ''}
+-                                                                    onChange={(e) => updateComponentConfig(selectedComponentId, { text: e.target.value })}
+-                                                                    className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors min-h-[80px]"
+-                                                                    placeholder="Enter text..."
+-                                                                />
+-                                                            </div>
+-                                                        )}
+-
+-                                                        {/* Aggregation Selector for KPI, Bar, Pie, Line */}
+-                                                        {['pie', 'bar', 'line', 'kpi'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
+-                                                            <div className="flex flex-col gap-4">
+-                                                                <div>
+-                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Aggregation</label>
+-                                                                    <div className="flex bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md p-0.5">
+-                                                                        {['count', 'sum'].map(type => {
+-                                                                            const currentType = components.find(c => c.id === selectedComponentId)?.config.aggregationType || 'count';
+-                                                                            const isActive = currentType === type;
+-                                                                            return (
+-                                                                                <button
+-                                                                                    key={type}
+-                                                                                    onClick={() => updateComponentConfig(selectedComponentId, { aggregationType: type })}
+-                                                                                    className={`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'shadow-sm ring-1 ring-white/10' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
+-                                                                                    style={isActive ? { backgroundColor: accentColor, color: theme === 'light' ? '#fff' : '#000' } : {}}
+-                                                                                >
+-                                                                                    {type}
+-                                                                                </button>
+-                                                                            );
+-                                                                        })}
+-                                                                    </div>
+-                                                                </div>
+-
+-                                                                {components.find(c => c.id === selectedComponentId)?.config.aggregationType === 'sum' && (
+-                                                                    <div>
+-                                                                        <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Sum Property</label>
+-                                                                        <select
+-                                                                            value={components.find(c => c.id === selectedComponentId)?.config.sumAttribute || ''}
+-                                                                            onChange={(e) => updateComponentConfig(selectedComponentId, { sumAttribute: e.target.value })}
+-                                                                            className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
+-                                                                        >
+-                                                                            <option value="">Select numeric property...</option>
+-                                                                            {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                        </select>
+-                                                                    </div>
+-                                                                )}
+-
+-                                                                {/* Sync Colors Toggle */}
+-                                                                {['pie', 'bar', 'line'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
+-                                                                    <label className="flex items-center gap-2 cursor-pointer mt-1 select-none group">
+-                                                                        <div className="relative flex items-center justify-center">
+-                                                                            <input
+-                                                                                type="checkbox"
+-                                                                                checked={!!components.find(c => c.id === selectedComponentId)?.config.applyColorsToModel}
+-                                                                                onChange={(e) => updateComponentConfig(selectedComponentId, { applyColorsToModel: e.target.checked })}
+-                                                                                className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+-                                                                            />
+-                                                                            <svg className={`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+-                                                                                <polyline points="20 6 9 17 4 12" />
+-                                                                            </svg>
+-                                                                        </div>
+-                                                                        <span className="text-[11px] text-[var(--color-text-base)] group-hover:text-[var(--color-text-highlight)] transition-colors">Sync colors to model</span>
+-                                                                    </label>
+-                                                                )}
+-                                                            </div>
+-                                                        )}
+-                                                        {/* Model Checker Settings: Display Mode */}
+-                                                        {components.find(c => c.id === selectedComponentId)?.type === 'checker' && (
+-                                                            <div className="flex flex-col gap-4">
+-                                                                <div>
+-                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Display Mode</label>
+-                                                                    <div className="flex bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md p-0.5">
+-                                                                        {['list', 'tile'].map(mode => {
+-                                                                            const currentMode = components.find(c => c.id === selectedComponentId)?.config.displayMode || 'list';
+-                                                                            const isActive = currentMode === mode;
+-                                                                            return (
+-                                                                                <button
+-                                                                                    key={mode}
+-                                                                                    onClick={() => updateComponentConfig(selectedComponentId, { displayMode: mode })}
+-                                                                                    className={`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
+-                                                                                    style={isActive ? { backgroundColor: accentColor, color: theme === 'light' ? '#fff' : '#000' } : {}}
+-                                                                                >
+-                                                                                    {mode}
+-                                                                                </button>
+-                                                                            );
+-                                                                        })}
+-                                                                    </div>
+-                                                                </div>
+-                                                            </div>
+-                                                        )}
+-
+-                                                        {/* Add more setting controls as needed based on old logic */}
+-                                                        {/* Add more setting controls as needed based on old logic */}
+-                                                        <div>
+-                                                            <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Display Format</label>
+-                                                            <label className="flex items-center gap-2 cursor-pointer select-none group">
+-                                                                <div className="relative flex items-center justify-center">
+-                                                                    <input
+-                                                                        type="checkbox"
+-                                                                        checked={components.find(c => c.id === selectedComponentId)?.config.exact !== false}
+-                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { exact: e.target.checked })}
+-                                                                        className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+-                                                                    />
+-                                                                    <svg className={`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+-                                                                        <polyline points="20 6 9 17 4 12" />
+-                                                                    </svg>
+-                                                                </div>
+-                                                                <span className="text-[11px] text-[var(--color-text-base)] group-hover:text-[var(--color-text-highlight)] transition-colors">Exact Numbers (no K/M)</span>
+-                                                            </label>
+-                                                        </div>
+-                                                        <div>
+-                                                            <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Unit Override</label>
+-                                                            <input
+-                                                                type="text"
+-                                                                placeholder="Auto-detecting..."
+-                                                                value={components.find(c => c.id === selectedComponentId)?.config.unit || ''}
+-                                                                onChange={(e) => updateComponentConfig(selectedComponentId, { unit: e.target.value })}
+-                                                                className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
+-                                                            />
+-                                                        </div>
+-
+-                                                        <hr className="border-0 border-t border-[var(--color-border)] my-2" />
+-
+-                                                        {/* Filters Section */}
+-                                                        <div className="flex flex-col gap-3 pb-8">
+-                                                            <div className="flex justify-between items-center">
+-                                                                <label className="text-[10px] uppercase font-black tracking-widest" style={{ color: accentColor }}>Filters</label>
+-                                                                <button
+-                                                                    onClick={() => {
+-                                                                        const comp = components.find(c => c.id === selectedComponentId);
+-                                                                        const currentFilters = comp?.config?.filters || [];
+-                                                                        updateComponentConfig(selectedComponentId, {
+-                                                                            filters: [...currentFilters, { attribute: '', operator: 'equals', value: '' }]
+-                                                                        });
+-                                                                    }}
+-                                                                    className="text-[10px] px-2 py-1 rounded transition-colors"
+-                                                                    style={{
+-                                                                        backgroundColor: accentBg10,
+-                                                                        color: accentColor,
+-                                                                        border: `1px solid ${accentBg20}`
+-                                                                    }}
+-                                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = accentBg20}
+-                                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = accentBg10}
++                                                                    el className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">
++                                                                        r Radius: {components.find(c => c.id === selectedComponentId)?.config.innerRadius ?? 60}%
++                                                                    bel>
++                                                                    ut
++                                                                        ="range"
++                                                                        "30"
++                                                                        "80"
++                                                                        e={components.find(c => c.id === selectedComponentId)?.config.innerRadius ?? 60}
++                                                                        ange={(e) => updateComponentConfig(selectedComponentId, { innerRadius: Number(e.target.value) })}
++                                                                        sName="w-full accent-[var(--color-primary)]"
++                                                                    
++                                                                     className="flex justify-between text-[9px] text-[var(--color-text-muted)]">
++                                                                        n>Thin</span><span>Thick</span>
++                                                                    v >
++        v >
+                                                                 >
+-                                                                    + ADD FILTER
+-                                                                </button>
+-                                                            </div>
+-
+-                                                            <div className="flex flex-col gap-2">
+-                                                                {(components.find(c => c.id === selectedComponentId)?.config?.filters || []).map((filter, idx) => (
+-                                                                    <div key={idx} className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg p-2 flex flex-col gap-2 relative group">
+-                                                                        <button
+-                                                                            onClick={() => {
+-                                                                                const currentFilters = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
+-                                                                                const newFilters = currentFilters.filter((_, i) => i !== idx);
+-                                                                                updateComponentConfig(selectedComponentId, { filters: newFilters });
+-                                                                            }}
+-                                                                            className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500/80 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 scale-75"
+-                                                                        >
+-                                                                            <X size={10} />
+-                                                                        </button>
+-
+-                                                                        <select
+-                                                                            value={filter.attribute}
+-                                                                            onChange={(e) => {
+-                                                                                const currentFilters = [...(components.find(c => c.id === selectedComponentId)?.config?.filters || [])];
+-                                                                                currentFilters[idx].attribute = e.target.value;
+-                                                                                updateComponentConfig(selectedComponentId, { filters: currentFilters });
+-                                                                            }}
+-                                                                            className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] outline-none"
+-                                                                        >
+-                                                                            <option value="">Attribute...</option>
+-                                                                            {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                                        </select>
+-
+-                                                                        <div className="flex gap-2">
+-                                                                            <select
+-                                                                                value={filter.operator}
+-                                                                                onChange={(e) => {
+-                                                                                    const currentFilters = [...(components.find(c => c.id === selectedComponentId)?.config?.filters || [])];
+-                                                                                    currentFilters[idx].operator = e.target.value;
+-                                                                                    updateComponentConfig(selectedComponentId, { filters: currentFilters });
+-                                                                                }}
+-                                                                                className="w-24 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] outline-none"
+-                                                                            >
+-                                                                                <option value="equals">is</option>
+-                                                                                <option value="contains">contains</option>
+-                                                                                <option value="not_equals">is not</option>
+-                                                                            </select>
+-
+-                                                                            {/* Multi-select filter value picker */}
+-                                                                            <div className="flex-1 relative">
+-                                                                                <div
+-                                                                                    className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] min-h-[24px] cursor-pointer flex flex-wrap gap-1 items-center transition-colors"
+-                                                                                    onMouseEnter={(e) => e.currentTarget.style.borderColor = accentBg30}
+-                                                                                    onMouseLeave={(e) => e.currentTarget.style.borderColor = ''}
+-                                                                                    onClick={() => {
+-                                                                                        const current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
+-                                                                                        const newFilters = [...current];
+-                                                                                        newFilters[idx]._showDropdown = !newFilters[idx]._showDropdown;
+-                                                                                        updateComponentConfig(selectedComponentId, { filters: newFilters });
+-                                                                                    }}>
+-                                                                                    {Array.isArray(filter.value) && filter.value.length > 0 ? (
+-                                                                                        filter.value.map(v => (
+-                                                                                            <span key={v} className="px-1 rounded flex items-center gap-1" style={{ backgroundColor: accentBg20, color: accentColor }}>
+-                                                                                                {v}
+-                                                                                                <X size={8} className="cursor-pointer" onClick={(e) => {
+-                                                                                                    e.stopPropagation();
+-                                                                                                    const current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
+-                                                                                                    const newFilters = [...current];
+-                                                                                                    newFilters[idx].value = filter.value.filter(val => val !== v);
+-                                                                                                    updateComponentConfig(selectedComponentId, { filters: newFilters });
+-                                                                                                }} />
+-                                                                                            </span>
+-                                                                                        ))
+-                                                                                    ) : (
+-                                                                                        <span className="text-[var(--color-text-subdued)]">{Array.isArray(filter.value) ? 'Select values...' : (filter.value || 'Value...')}</span>
+-                                                                                    )}
+-                                                                                </div>
+-
+-                                                                                {filter._showDropdown && filter.attribute && (
+-                                                                                    <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg shadow-2xl z-[200] max-h-48 overflow-y-auto p-1 backdrop-blur-md">
+-                                                                                        {analyticsService.getUniqueValuesFromData(masterData || [], filter.attribute).map(val => {
+-                                                                                            const isSelected = Array.isArray(filter.value) && filter.value.includes(val);
+-                                                                                            return (
+-                                                                                                <div key={val}
+-                                                                                                    className="px-2 py-1.5 rounded cursor-pointer text-[10px] hover:bg-[var(--color-bg-press)] transition-colors flex items-center gap-2"
+-                                                                                                    style={isSelected ? { color: accentColor, backgroundColor: accentBg10 } : { color: 'var(--color-text-muted)' }}
+-                                                                                                    onClick={() => {
+-                                                                                                        const current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
+-                                                                                                        const newFilters = [...current];
+-                                                                                                        const currentValues = Array.isArray(filter.value) ? filter.value : (filter.value ? [filter.value] : []);
+-
+-                                                                                                        if (currentValues.includes(val)) {
+-                                                                                                            newFilters[idx].value = currentValues.filter(v => v !== val);
+-                                                                                                        } else {
+-                                                                                                            newFilters[idx].value = [...currentValues, val];
+-                                                                                                        }
+-                                                                                                        updateComponentConfig(selectedComponentId, { filters: newFilters });
+-                                                                                                    }}>
+-                                                                                                    <div className="relative flex items-center justify-center">
+-                                                                                                        <input
+-                                                                                                            type="checkbox"
+-                                                                                                            checked={isSelected}
+-                                                                                                            readOnly
+-                                                                                                            className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-base)] cursor-pointer transition-all"
+-                                                                                                            style={{
+-                                                                                                                backgroundColor: isSelected ? accentColor : undefined,
+-                                                                                                                borderColor: isSelected ? accentColor : undefined
+-                                                                                                            }}
+-                                                                                                        />
+-                                                                                                        <svg className={`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+-                                                                                                            <polyline points="20 6 9 17 4 12" />
+-                                                                                                        </svg>
+-                                                                                                    </div>
+-                                                                                                    <span className="truncate">{val}</span>
+-
+-
+-                                                                                                </div>
+-                                                                                            );
+-                                                                                        })}
+-                                                                                    </div>
+-                                                                                )}
+-                                                                            </div>
+-                                                                        </div>
+-                                                                    </div>
+-                                                                ))}
+-                                                            </div>
+-
+-                                                            {(components.find(c => c.id === selectedComponentId)?.config?.filters || []).length > 1 && (
+-                                                                <div className="flex items-center gap-2 mt-1">
+-                                                                    <span className="text-[9px] text-[var(--color-text-subdued)] uppercase font-bold">Operator:</span>
+-                                                                    <button
+-                                                                        onClick={() => {
+-                                                                            const current = components.find(c => c.id === selectedComponentId)?.config?.logicalOperator || 'AND';
+-                                                                            updateComponentConfig(selectedComponentId, { logicalOperator: current === 'AND' ? 'OR' : 'AND' });
+-                                                                        }}
+-                                                                        className="px-2 py-0.5 rounded bg-[var(--color-bg-highlight)] text-[9px] text-[var(--color-text-base)] font-bold hover:bg-[var(--color-bg-press)] transition-colors"
+-                                                                    >
+-                                                                        {components.find(c => c.id === selectedComponentId)?.config?.logicalOperator || 'AND'}
+-                                                                    </button>
+-                                                                </div>
+-                                                            )}
+-                                                        </div>
+-
+-                                                        {/* Global Sync Settings */}
+-                                                        <div>
+-                                                            <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" style={{ color: accentColor }}>Timeline Sync Property</label>
+-                                                            <select
+-                                                                value={components.find(c => c.id === selectedComponentId)?.config.timelineDateAttribute || ''}
+-                                                                onChange={(e) => updateComponentConfig(selectedComponentId, { timelineDateAttribute: e.target.value })}
+-                                                                className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-xs text-[var(--color-text-base)] outline-none"
++        el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Center Label</label >
++            ut
++                                                                        ="text"
++e = { components.find(c => c.id === selectedComponentId)?.config.centerLabel ?? 'Total Count' }
++ange = {(e) => updateComponentConfig(selectedComponentId, { centerLabel: e.target.value })}
++eholder = "e.g. Total Count"
++sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
++
++v >
++    v >
++
++
++    Table Settings: Multi - Column Picker */}
++ponents.find(c => c.id === selectedComponentId)?.type === 'table' && (
++    className = "flex flex-col gap-1.5" >
++    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest block" > Columns</label >
++        className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md max-h-40 overflow-y-auto p-1.5 custom-scrollbar" >
++            ilableProperties.map(p => {
++                                                                        t currentAttrs = components.find(c => c.id === selectedComponentId)?.config.attributes || [];
++                                                                        t isChecked = currentAttrs.includes(p);
++                rn(
++                    el key = { p } className = "flex items-center gap-2 p-1.5 hover:bg-[var(--color-hover)] rounded cursor-pointer text-[11px] text-[var(--color-text-base)]" >
++                    className="relative flex items-center justify-center" >
++                ut
++                                                                                        ="checkbox"
++                                                                                        ked = { isChecked }
++                                                                                        ange = {(e) => {
++                    t newAttrs = e.target.checked
++                        ..currentAttrs, p]
++                    rrentAttrs.filter(a => a !== p);
++                    teComponentConfig(selectedComponentId, { attributes: newAttrs });
++                                                                                        
++                                                                                        sName="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
++                                                                                    
++                                                                                     className="absolute w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" >
++                    yline points="20 6 9 17 4 12" />
++                    g >
++                    v >
++                    n className="truncate" > { p }</span>
++                bel >
++
++
++                v >
++                lassName="text-[9px] text-[var(--color-text-muted)] italic" > Select columns to display.</p >
++                v >
++
++
++                Schedule Settings: Start / End Dates */}
++                                                        ponents.find(c => c.id === selectedComponentId)?.type === 'schedule' && (
++                    className = "flex flex-col gap-3" >
++                                                                >
++                    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Activity Name</label >
++            ect
++                                                                        e = { components.find(c => c.id === selectedComponentId)?.config.activityNameAttribute || '' }
++                                                                        ange = {(e) => updateComponentConfig(selectedComponentId, { activityNameAttribute: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
++                                                                    
++                                                                        ion value = "" > (Optional) Select ID / Name...</option >
++            ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                lect >
++                v >
++                                                                >
++                el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Start Date</label >
++            ect
++                                                                        e = { components.find(c => c.id === selectedComponentId)?.config.startDateAttribute || '' }
++                                                                        ange = {(e) => updateComponentConfig(selectedComponentId, { startDateAttribute: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
++                                                                    
++                                                                        ion value = "" > Select start date...</option >
++            ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                lect >
++                v >
++                                                                >
++                el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > End Date</label >
++            ect
++                                                                        e = { components.find(c => c.id === selectedComponentId)?.config.endDateAttribute || '' }
++                                                                        ange = {(e) => updateComponentConfig(selectedComponentId, { endDateAttribute: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
++                                                                    
++                                                                        ion value = "" > Select end date...</option >
++            ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                lect >
++                v >
++                                                                >
++                el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Progress %</label >
++            ect
++                                                                        e = { components.find(c => c.id === selectedComponentId)?.config.progressAttribute || '' }
++                                                                        ange = {(e) => updateComponentConfig(selectedComponentId, { progressAttribute: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
++                                                                    
++                                                                        ion value = "" > (Optional) Select progress...</option >
++            ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                lect >
++                v >
++                v >
++
++
++                Iframe Settings */}
++                ponents.find(c => c.id === selectedComponentId)?.type === 'iframe' && (
+                                                             >
+-                                                                <option value="">Auto-detect...</option>
+-                                                                {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+-                                                            </select>
+-                                                            <p className="text-[9px] text-[var(--color-text-subdued)] mt-1.5 italic">When Global SYNC is ON, this widget will filter by this date property.</p>
+-                                                        </div>
+-                                                    </div>
+-                                                )}
+-                                            </div>
+-                                        </div>
+-                                    )}
+-                                </div>
++                    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Source URL</label >
++            ut
++                                                                    ="text"
++                                                                    e = { components.find(c => c.id === selectedComponentId)?.config.url || '' }
++                                                                    ange = {(e) => updateComponentConfig(selectedComponentId, { url: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
++                                                                    eholder = "https://..."
++                                                                
++                                                            v >
++
++                Image Settings */}
++                ponents.find(c => c.id === selectedComponentId)?.type === 'image' && (
++                                                            >
++                    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Image URL</label >
++            ut
++                                                                    ="text"
++                                                                    e = { components.find(c => c.id === selectedComponentId)?.config.url || '' }
++                                                                    ange = {(e) => updateComponentConfig(selectedComponentId, { url: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
++                                                                    eholder = "https://..."
++                                                                
++                                                            v >
++
++                Text Settings */}
++                ponents.find(c => c.id === selectedComponentId)?.type === 'text' && (
++                                                            >
++                    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Content</label >
++            tarea
++                                                                    e = { components.find(c => c.id === selectedComponentId)?.config.text || '' }
++                                                                    ange = {(e) => updateComponentConfig(selectedComponentId, { text: e.target.value })}
++                sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors min-h-[80px]"
++                                                                    eholder = "Enter text..."
++                                                                
++                                                            v >
++
++
++                Aggregation Selector for KPI, Bar, Pie, Line */}
++                                                        ie', 'bar', 'line', 'kpi'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
++className = "flex flex-col gap-4" >
++                                                                >
++    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Aggregation</label >
++        className="flex bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md p-0.5" >
++            ount', 'sum'].map(type => {
++                                                                            t currentType = components.find(c => c.id === selectedComponentId)?.config.aggregationType || 'count';
++                                                                            t isActive = currentType === type;
++rn(
++    ton
++                                                                                    { type }
++                                                                                    ick = {() => updateComponentConfig(selectedComponentId, { aggregationType: type })}
++    sName = {`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'shadow-sm ring-1 ring-white/10' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
++    e = { isActive? { backgroundColor: accentColor, color: theme === 'light' ? '#fff' : '#000' } : {}}
++
++    e}
++    tton >
++
++
++    v >
++    v >
++
++    ponents.find(c => c.id === selectedComponentId)?.config.aggregationType === 'sum' && (
++                                                                    >
++        el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Sum Property</label >
++ect
++                                                                            e = { components.find(c => c.id === selectedComponentId)?.config.sumAttribute || '' }
++                                                                            ange = {(e) => updateComponentConfig(selectedComponentId, { sumAttribute: e.target.value })}
++    sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
++                                                                        
++                                                                            ion value = "" > Select numeric property...</option >
++ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++    lect >
++    v >
++
++
++    Sync Colors Toggle */}
++    ie', 'bar', 'line'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
++                                                                    el className = "flex items-center gap-2 cursor-pointer mt-1 select-none group" >
++className="relative flex items-center justify-center" >
++ut
++                                                                                ="checkbox"
++                                                                                ked = {!!components.find(c => c.id === selectedComponentId)?.config.applyColorsToModel}
++    ange = {(e) => updateComponentConfig(selectedComponentId, { applyColorsToModel: e.target.checked })}
++    sName = "peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
++                                                                            
++                                                                             className = {`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox = "0 0 24 24" fill = "none" stroke = "currentColor" strokeWidth = "4" strokeLinecap = "round" strokeLinejoin = "round" >
++yline points = "20 6 9 17 4 12" />
++g >
++v >
++n className = "text-[11px] text-[var(--color-text-base)] group-hover:text-[var(--color-text-highlight)] transition-colors" > Sync colors to model</span >
++bel >
++
++v >
++
++Model Checker Settings: Display Mode */}
++    ponents.find(c => c.id === selectedComponentId)?.type === 'checker' && (
++        className = "flex flex-col gap-4" >
++                                                                >
++        el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Display Mode</label >
++className="flex bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md p-0.5" >
++ist', 'tile'].map(mode => {
++                                                                            t currentMode = components.find(c => c.id === selectedComponentId)?.config.displayMode || 'list';
++                                                                            t isActive = currentMode === mode;
++rn(
++    ton
++                                                                                    { mode }
++                                                                                    ick = {() => updateComponentConfig(selectedComponentId, { displayMode: mode })}
++    sName = {`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
++    e = { isActive? { backgroundColor: accentColor, color: theme === 'light' ? '#fff' : '#000' } : {}}
++
++    e}
++    tton >
+ 
+-                                {/* Collapse Toggle Arrow (Right) */}
+-                                {selectedComponentId && (
+-                                    <button
+-                                        onClick={() => setSettingsCollapsed(!settingsCollapsed)}
+-                                        style={{
+-                                            position: 'absolute',
+-                                            left: '-12px',
+-                                            top: '50%',
+-                                            transform: 'translateY(-50%)',
+-                                            width: '24px',
+-                                            height: '24px',
+-                                            borderRadius: '50%',
+-                                            background: 'var(--color-bg-base)',
+-                                            border: '1px solid var(--color-border)',
+-                                            color: 'var(--color-text-base)',
+-                                            display: 'flex',
+-                                            alignItems: 'center',
+-                                            justifyContent: 'center',
+-                                            cursor: 'pointer',
+-                                            zIndex: 103,
+-                                            boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+-                                        }}
+-                                    >
+-                                        {settingsCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+-                                    </button>
+-                                )}
+-                            </div>
+-                        </div>
+-                    </div>
+-
+-                    {/* File Explorer Modal */}
+-                    <AnimatePresence>
+-                        {showFileExplorer && (
+-                            <FileExplorer
+-                                onClose={() => setShowFileExplorer(false)}
+-                                onSelect={async (selection) => {
+-                                    if (fileExplorerTarget === 'viewer') {
+-                                        // Handle the structure returned by FileExplorer: { project, model, modelUrn }
+-                                        setProjectData(prev => ({
+-                                            ...prev,
+-                                            model: {
+-                                                urn: selection.modelUrn,
+-                                                name: selection.model.name,
+-                                                projectName: selection.project.name || 'Unknown Project'
+-                                            }
+-                                        }));
+-                                        setModelLoaded(false);
+-                                        setAvailableProperties([]);
+-                                        setShowFileExplorer(false);
+-                                    } else {
+-                                        // Target is a component (e.g. Schedule) expecting an Excel file
+-                                        if (selection.model.name.endsWith('.xlsx')) {
+-                                            try {
+-                                                console.log('Fetching Excel file...', selection.model.name);
+-                                                console.log('Target Component ID:', fileExplorerTarget);
+-
+-                                                // Use the raw URN (Version ID) and Project ID
+-                                                const buffer = await analyticsService.apsService.getFileContent(
+-                                                    selection.model.projectId,
+-                                                    selection.model.urn // Version ID
+-                                                );
+-
+-                                                const workbook = XLSX.read(buffer, { type: 'array' });
+-                                                const sheetName = workbook.SheetNames[0];
+-                                                const worksheet = workbook.Sheets[sheetName];
+-                                                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+-
+-                                                if (jsonData && jsonData.length > 0) {
+-                                                    const headers = jsonData[0];
+-                                                    console.log('Excel Headers:', headers);
+-
+-                                                    // Update the component config
+-                                                    updateComponentConfig(fileExplorerTarget, {
+-                                                        excelParams: {
+-                                                            fileName: selection.model.name,
+-                                                            urn: selection.model.urn,
+-                                                            projectId: selection.model.projectId,
+-                                                            headers: headers,
+-                                                            // Initialize mappings
+-                                                            modelKey: '',
+-                                                            excelKey: '',
+-                                                            excelName: '',
+-                                                            excelStart: '',
+-                                                            excelEnd: ''
+-                                                        }
+-                                                    });
+-                                                } else {
+-                                                    alert('Excel file appears strictly empty or invalid.');
+-                                                }
+-
+-                                            } catch (error) {
+-                                                console.error("Error processing Excel file:", error);
+-                                                alert("Failed to download or parse Excel file. See console.");
+-                                            }
+-                                            setShowFileExplorer(false);
+-                                        } else {
+-                                            alert("Please select a valid .xlsx file.");
+-                                            // Do NOT close explorer
+-                                        }
+-                                    }
+-                                }}
+-                            />
+-                        )}
+-                    </AnimatePresence>
+ 
++    v >
++    v >
++    v >
+ 
+-                </>
+-            </ErrorBoundary >
++
++    Add more setting controls as needed based on old logic */}
++    Add more setting controls as needed based on old logic */}
++                                                        >
++    el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Display Format</label >
++el className = "flex items-center gap-2 cursor-pointer select-none group" >
++className="relative flex items-center justify-center" >
++ut
++                                                                        ="checkbox"
++                                                                        ked = { components.find(c => c.id === selectedComponentId)?.config.exact !== false }
++                                                                        ange = {(e) => updateComponentConfig(selectedComponentId, { exact: e.target.checked })}
++    sName = "peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
++                                                                    
++                                                                     className = {`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox = "0 0 24 24" fill = "none" stroke = "currentColor" strokeWidth = "4" strokeLinecap = "round" strokeLinejoin = "round" >
++yline points = "20 6 9 17 4 12" />
++g >
++v >
++n className = "text-[11px] text-[var(--color-text-base)] group-hover:text-[var(--color-text-highlight)] transition-colors" > Exact Numbers(no K / M)</span >
++bel >
++v >
++                                                        >
++el className = "text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" > Unit Override</label >
++ut
++                                                                ="text"
++                                                                eholder = "Auto-detecting..."
++                                                                e = { components.find(c => c.id === selectedComponentId)?.config.unit || '' }
++                                                                ange = {(e) => updateComponentConfig(selectedComponentId, { unit: e.target.value })}
++    sName = "w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none"
++                                                            
++                                                        v >
++
++    className="border-0 border-t border-[var(--color-border)] my-2" />
++
++Filters Section */}
++    className = "flex flex-col gap-3 pb-8" >
++    className="flex justify-between items-center" >
++el className = "text-[10px] uppercase font-black tracking-widest" style = {{ color: accentColor }}> Filters</label >
++ton
++                                                                    ick = {() => {
++    t comp = components.find(c => c.id === selectedComponentId);
++    t currentFilters = comp?.config?.filters || [];
++    teComponentConfig(selectedComponentId, {
++        ers: [...currentFilters, { attribute: '', operator: 'equals', value: '' }]
++                                                                        
++                                                                    
++                                                                    sName = "text-[10px] px-2 py-1 rounded transition-colors"
++                                                                    e = {{
++            groundColor: accentBg10,
++            r: accentColor,
++            er: `1px solid ${accentBg20}`
++                                                                    
++                                                                    useEnter={(e) => e.currentTarget.style.backgroundColor = accentBg20}
++                                                                    useLeave={(e) => e.currentTarget.style.backgroundColor = accentBg10}
++                                                                
++                                                                    D FILTER
++                                                                tton>
++                                                            v>
++
++                                                             className="flex flex-col gap-2">
++                                                                mponents.find(c => c.id === selectedComponentId)?.config?.filters || []).map((filter, idx) => (
++                                                                     key={idx} className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg p-2 flex flex-col gap-2 relative group">
++                                                                        ton
++                                                                            ick={() => {
++                                                                                t currentFilters = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
++                                                                                t newFilters = currentFilters.filter((_, i) => i !== idx);
++                                                                                teComponentConfig(selectedComponentId, { filters: newFilters });
++                                                                            
++                                                                            sName="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500/80 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 scale-75"
++                                                                        
++                                                                            ize={10} />
++                                                                        tton>
++
++                                                                        ect
++                                                                            e={filter.attribute}
++                                                                            ange={(e) => {
++                                                                                t currentFilters = [...(components.find(c => c.id === selectedComponentId)?.config?.filters || [])];
++                                                                                entFilters[idx].attribute = e.target.value;
++                                                                                teComponentConfig(selectedComponentId, { filters: currentFilters });
++                                                                            
++                                                                            sName="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] outline-none"
++                                                                        
++                                                                            ion value="">Attribute...</option>
++                                                                            ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                                                                        lect>
++
++                                                                         className="flex gap-2">
++                                                                            ect
++                                                                                e={filter.operator}
++                                                                                ange={(e) => {
++                                                                                    t currentFilters = [...(components.find(c => c.id === selectedComponentId)?.config?.filters || [])];
++                                                                                    entFilters[idx].operator = e.target.value;
++                                                                                    teComponentConfig(selectedComponentId, { filters: currentFilters });
++                                                                                
++                                                                                sName="w-24 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] outline-none"
++                                                                            
++                                                                                ion value="equals">is</option>
++                                                                                ion value="contains">contains</option>
++                                                                                ion value="not_equals">is not</option>
++                                                                            lect>
++
++                                                                            Multi-select filter value picker */}
++                                                                             className="flex-1 relative">
++                                                                                
++                                                                                    sName="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] min-h-[24px] cursor-pointer flex flex-wrap gap-1 items-center transition-colors"
++                                                                                    useEnter={(e) => e.currentTarget.style.borderColor = accentBg30}
++                                                                                    useLeave={(e) => e.currentTarget.style.borderColor = ''}
++                                                                                    ick={() => {
++                                                                                        t current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
++                                                                                        t newFilters = [...current];
++                                                                                        ilters[idx]._showDropdown = !newFilters[idx]._showDropdown;
++                                                                                        teComponentConfig(selectedComponentId, { filters: newFilters });
++                                                                                    
++                                                                                    ay.isArray(filter.value) && filter.value.length > 0 ? (
++                                                                                        er.value.map(v => (
++                                                                                            n key={v} className="px-1 rounded flex items-center gap-1" style={{ backgroundColor: accentBg20, color: accentColor }}>
++                                                                                                
++                                                                                                ize={8} className="cursor-pointer" onClick={(e) => {
++                                                                                                    opPropagation();
++                                                                                                    t current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
++                                                                                                    t newFilters = [...current];
++                                                                                                    ilters[idx].value = filter.value.filter(val => val !== v);
++                                                                                                    teComponentConfig(selectedComponentId, { filters: newFilters });
++                                                                                                >
++                                                                                            an>
++                                                                                        
++                                                                                    (
++                                                                                        n className="text-[var(--color-text-subdued)]">{Array.isArray(filter.value) ? 'Select values...' : (filter.value || 'Value...')}</span>
++                                                                                    
++                                                                                v>
++
++                                                                                ter._showDropdown && filter.attribute && (
++                                                                                     className="absolute top-full left-0 right-0 mt-1 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg shadow-2xl z-[200] max-h-48 overflow-y-auto p-1 backdrop-blur-md">
++                                                                                        lyticsService.getUniqueValuesFromData(masterData || [], filter.attribute).map(val => {
++                                                                                            t isSelected = Array.isArray(filter.value) && filter.value.includes(val);
++                                                                                            rn (
++                                                                                                 key={val}
++                                                                                                    sName="px-2 py-1.5 rounded cursor-pointer text-[10px] hover:bg-[var(--color-bg-press)] transition-colors flex items-center gap-2"
++                                                                                                    e={isSelected ? { color: accentColor, backgroundColor: accentBg10 } : { color: 'var(--color-text-muted)' }}
++                                                                                                    ick={() => {
++                                                                                                        t current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
++                                                                                                        t newFilters = [...current];
++                                                                                                        t currentValues = Array.isArray(filter.value) ? filter.value : (filter.value ? [filter.value] : []);
++
++                                                                                                        currentValues.includes(val)) {
++                                                                                                            ilters[idx].value = currentValues.filter(v => v !== val);
++                                                                                                        se {
++                                                                                                            ilters[idx].value = [...currentValues, val];
++                                                                                                        
++                                                                                                        teComponentConfig(selectedComponentId, { filters: newFilters });
++                                                                                                    
++                                                                                                     className="relative flex items-center justify-center">
++                                                                                                        ut
++                                                                                                            ="checkbox"
++                                                                                                            ked={isSelected}
++                                                                                                            Only
++                                                                                                            sName="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-base)] cursor-pointer transition-all"
++                                                                                                            e={{
++                                                                                                                groundColor: isSelected ? accentColor : undefined,
++                                                                                                                erColor: isSelected ? accentColor : undefined
++                                                                                                            
++                                                                                                        
++                                                                                                         className={`absolute w - 2.5 h - 2.5 opacity - 0 peer - checked: opacity - 100 pointer - events - none transition - opacity ${ theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
++                                                                                                            yline points="20 6 9 17 4 12" />
++                                                                                                        g>
++                                                                                                    v>
++                                                                                                    n className="truncate">{val}</span>
++
++
++                                                                                                v>
++                                                                                            
++                                                                                        
++                                                                                    v>
++                                                                                
++                                                                            v>
++                                                                        v>
++                                                                    v>
++                                                                
++                                                            v>
++
++                                                            mponents.find(c => c.id === selectedComponentId)?.config?.filters || []).length > 1 && (
++                                                                 className="flex items-center gap-2 mt-1">
++                                                                    n className="text-[9px] text-[var(--color-text-subdued)] uppercase font-bold">Operator:</span>
++                                                                    ton
++                                                                        ick={() => {
++                                                                            t current = components.find(c => c.id === selectedComponentId)?.config?.logicalOperator || 'AND';
++                                                                            teComponentConfig(selectedComponentId, { logicalOperator: current === 'AND' ? 'OR' : 'AND' });
++                                                                        
++                                                                        sName="px-2 py-0.5 rounded bg-[var(--color-bg-highlight)] text-[9px] text-[var(--color-text-base)] font-bold hover:bg-[var(--color-bg-press)] transition-colors"
++                                                                    
++                                                                        ponents.find(c => c.id === selectedComponentId)?.config?.logicalOperator || 'AND'}
++                                                                    tton>
++                                                                v>
++                                                            
++                                                        v>
++
++                                                        Global Sync Settings */}
++                                                        >
++                                                            el className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" style={{ color: accentColor }}>Timeline Sync Property</label>
++                                                            ect
++                                                                e={components.find(c => c.id === selectedComponentId)?.config.timelineDateAttribute || ''}
++                                                                ange={(e) => updateComponentConfig(selectedComponentId, { timelineDateAttribute: e.target.value })}
++                                                                sName="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-xs text-[var(--color-text-base)] outline-none"
++                                                            
++                                                                ion value="">Auto-detect...</option>
++                                                                ilableProperties.map(p => <option key={p} value={p}>{p}</option>)}
++                                                            lect>
++                                                            lassName="text-[9px] text-[var(--color-text-subdued)] mt-1.5 italic">When Global SYNC is ON, this widget will filter by this date property.</p>
++                                                        v>
++                                                    v>
++                                                
++                                            v>
++                                        v>
++                                    
++                                v>
++
++                                Collapse Toggle Arrow (Right) */}
++                                ectedComponentId && (
++                                    ton
++                                        ick={() => setSettingsCollapsed(!settingsCollapsed)}
++                                        e={{
++                                            tion: 'absolute',
++                                            : '-12px',
++                                             '50%',
++                                            sform: 'translateY(-50%)',
++                                            h: '24px',
++                                            ht: '24px',
++                                            erRadius: '50%',
++                                            ground: 'var(--color-bg-base)',
++                                            er: '1px solid var(--color-border)',
++                                            r: 'var(--color-text-base)',
++                                            lay: 'flex',
++                                            nItems: 'center',
++                                            ifyContent: 'center',
++                                            or: 'pointer',
++                                            ex: 103,
++                                            hadow: '0 2px 8px rgba(0,0,0,0.2)'
++                                        
++                                    
++                                        tingsCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
++                                    tton>
++                                
++                            v>
++                        v>
++                    v>
++
++                    File Explorer Modal */}
++                    matePresence>
++                        wFileExplorer && (
++                            eExplorer
++                                ose={() => setShowFileExplorer(false)}
++                                lect={async (selection) => {
++                                    fileExplorerTarget === 'viewer') {
++                                        andle the structure returned by FileExplorer: { project, model, modelUrn }
++                                        rojectData(prev => ({
++                                            rev,
++                                            l: {
++                                                 selection.modelUrn,
++                                                : selection.model.name,
++                                                ectName: selection.project.name || 'Unknown Project'
++                                            
++                                        
++                                        odelLoaded(false);
++                                        vailableProperties([]);
++                                        howFileExplorer(false);
++                                    se {
++                                        arget is a component (e.g. Schedule) expecting an Excel file
++                                        selection.model.name.endsWith('.xlsx')) {
++                                            {
++                                                ole.log('Fetching Excel file...', selection.model.name);
++                                                ole.log('Target Component ID:', fileExplorerTarget);
++
++                                                se the raw URN (Version ID) and Project ID
++                                                t buffer = await analyticsService.apsService.getFileContent(
++                                                    ction.model.projectId,
++                                                    ction.model.urn // Version ID
++                                                
++
++                                                t workbook = XLSX.read(buffer, { type: 'array' });
++                                                t sheetName = workbook.SheetNames[0];
++                                                t worksheet = workbook.Sheets[sheetName];
++                                                t jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
++
++                                                jsonData && jsonData.length > 0) {
++                                                    t headers = jsonData[0];
++                                                    ole.log('Excel Headers:', headers);
++
++                                                    pdate the component config
++                                                    teComponentConfig(fileExplorerTarget, {
++                                                        lParams: {
++                                                            Name: selection.model.name,
++                                                             selection.model.urn,
++                                                            ectId: selection.model.projectId,
++                                                            ers: headers,
++                                                            nitialize mappings
++                                                            lKey: '',
++                                                            lKey: '',
++                                                            lName: '',
++                                                            lStart: '',
++                                                            lEnd: ''
++                                                        
++                                                    
++                                                se {
++                                                    t('Excel file appears strictly empty or invalid.');
++                                                
++
++                                            tch (error) {
++                                                ole.error("Error processing Excel file:", error);
++                                                t("Failed to download or parse Excel file. See console.");
++                                            
++                                            howFileExplorer(false);
++                                        se {
++                                            t("Please select a valid .xlsx file.");
++                                            o NOT close explorer
++                                        
++                                    
++                                
++                            
++                        
++                    imatePresence>
++
++
++                
++            rorBoundary >
+         </div >
+     );
+ };

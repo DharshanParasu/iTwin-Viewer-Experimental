@@ -1,0 +1,41 @@
+﻿[36mvite v7.3.1 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32mΓ£ô[39m 24 modules transformed.
+node.exe : [31mΓ£ù[39m Build failed in 370ms
+At C:\Program Files\nodejs\npx.ps1:29 char:3
++   & $NODE_EXE $NPX_CLI_JS $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([31mΓ£ù[39m Build failed in 370ms:    
+String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[31merror during build:
+[31m[vite:esbuild] Transform failed with 1 error:
+C:/Users/paras/Projects/Antigravity/ATR_Design-Insights-hub/ACC-Analytical-hub/src/comp
+onents/dashboard/DashboardBuilder.jsx:1237:42: ERROR: Expected ":" but found ","[31m
+file: [36mC:/Users/paras/Projects/Antigravity/ATR_Design-Insights-hub/ACC-Analytical-h
+ub/src/components/dashboard/DashboardBuilder.jsx:1237:42[31m
+[33m
+[33mExpected ":" but found ","[33m
+1235 |                                      lay: 'flex',
+1236 |                                      nItems: 'center',
+1237 |                                       '2px',
+     |                                            ^
+1238 |                                      ing: '0 40px',
+1239 |                                      ht: '36px',
+[31m
+    at failureErrorWithLog (C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub
+\ACC-Analytical-hub\node_modules\esbuild\lib\main.js:1467:15)
+    at C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hub\ACC-Analytical-hub\n
+ode_modules\esbuild\lib\main.js:736:50
+    at responseCallbacks.<computed> (C:\Users\paras\Projects\Antigravity\ATR_Design-Ins
+ights-hub\ACC-Analytical-hub\node_modules\esbuild\lib\main.js:603:9)
+    at handleIncomingPacket (C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-hu
+b\ACC-Analytical-hub\node_modules\esbuild\lib\main.js:658:12)
+    at Socket.readFromStdout (C:\Users\paras\Projects\Antigravity\ATR_Design-Insights-h
+ub\ACC-Analytical-hub\node_modules\esbuild\lib\main.js:581:7)
+    at Socket.emit (node:events:518:28)
+    at addChunk (node:internal/streams/readable:561:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+    at Readable.push (node:internal/streams/readable:392:5)
+    at Pipe.onStreamRead (node:internal/stream_base_commons:189:23)[39m
